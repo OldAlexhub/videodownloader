@@ -21,6 +21,9 @@ import kotlin.math.min
 object Telemetry {
   fun deletionReference(context: Context): String = installId(context.applicationContext)
 
+  internal fun deletionConfirmed(body: String): Boolean =
+    runCatching { JSONObject(body).opt("deleted") == true }.getOrDefault(false)
+
   fun shareableLink(value: String): String? = runCatching {
     val uri = android.net.Uri.parse(value)
     if (uri.scheme?.lowercase() !in setOf("http", "https") || uri.host.isNullOrBlank() || !uri.userInfo.isNullOrBlank() || value.length > 8192) return null
@@ -175,13 +178,15 @@ object Telemetry {
     val connection = URL(DELETE_URL).openConnection() as HttpURLConnection
     val success = try {
       connection.requestMethod = "POST"
+      connection.instanceFollowRedirects = false
       connection.connectTimeout = 8_000
       connection.readTimeout = 8_000
       connection.doOutput = true
       connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
       connection.setRequestProperty("X-Installation-Proof", proof(appContext))
       connection.outputStream.use { it.write(JSONObject().put("installId", oldId).toString().toByteArray()) }
-      connection.responseCode in 200..299
+      connection.responseCode in 200..299 &&
+        deletionConfirmed(connection.inputStream.bufferedReader().use { it.readText() })
     } finally {
       connection.disconnect()
     }

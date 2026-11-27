@@ -130,7 +130,9 @@ Banners collapse after an error and reserve space again when retrying. Native ad
 
 Operational measurements support reliability and advertising performance. Broader search, domain, playback and sanitized completed-download-link insights require affirmative consent. Withdrawal is in Settings. Migration preserves refusals and never interprets former default-on settings as consent. Private-session details, media bytes, credentials, cookies and page content are excluded from analytics.
 
-Verified seven-day request codes support user-sent access/deletion drafts to info@oldalexhub.com. In-app deletion clears pending events, deletes current-installation server data and rotates the identifier without changing consent. Deploy the compatible backend before releasing this client. See [privacy policy](PRIVACYPOLICY.md) and [release gates](qa/RELEASE-GATES.md).
+Settings > Delete my data deletes current-installation server analytics directly, clears pending events and rotates the identifier only after the server confirms deletion. The confirmation screen defaults Stop future analytics collection to on; this saves analytics sharing off and withdraws Insights consent before deletion. Users can turn that option off to retain their collection choices. Failed requests show a retry; saved opt-outs remain in effect if deletion fails. Analytics sharing can also be changed separately in Settings. Downloaded files and other local data use separate cleanup controls.
+
+Request my data and the deletion screen's Contact privacy support action retain verified seven-day email drafts for access or assistance with deletion, including older references requiring separate verification. Routine deletion needs no email or manual admin action. Deploy the compatible backend before releasing this client. See [privacy policy](PRIVACYPOLICY.md) and [release gates](qa/RELEASE-GATES.md).
 
 ## Privacy architecture
 

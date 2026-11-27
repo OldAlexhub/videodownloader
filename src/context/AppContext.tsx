@@ -41,7 +41,7 @@ interface AppContextValue {
   downloads: DownloadItem[];
   refreshDownloads: () => Promise<void>;
   settings: AppSettings;
-  updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  updateSettings: (patch: Partial<AppSettings>, options?: {requirePersistence?: boolean}) => Promise<void>;
   history: BrowserHistoryItem[];
   addHistory: (title: string, url: string, isPrivate: boolean) => Promise<void>;
   clearHistory: () => Promise<void>;
@@ -159,7 +159,7 @@ export function AppProvider({children}: PropsWithChildren) {
     };
   }, [refreshDownloads]);
 
-  const updateSettings = useCallback(async (patch: Partial<AppSettings>) => {
+  const updateSettings = useCallback(async (patch: Partial<AppSettings>, {requirePersistence = false}: {requirePersistence?: boolean} = {}) => {
     const next = {...settingsRef.current, ...patch};
     settingsRef.current = next;
     if (!settingsLoaded.current) {
@@ -171,6 +171,8 @@ export function AppProvider({children}: PropsWithChildren) {
     try {
       await AsyncStorage.setItem(STORAGE.settings, JSON.stringify(next));
     } catch (error) {
+      // Deletion must not report that future collection is off unless the choice is saved.
+      if (requirePersistence) throw error;
       if (__DEV__) {
         console.warn('Unable to save app settings', error);
       }

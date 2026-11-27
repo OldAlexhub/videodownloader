@@ -7,6 +7,7 @@ import {AdsConsent} from 'react-native-google-mobile-ads';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {ChevronRight, Cookie, Database, Download, Folder, Globe2, Info, LockKeyhole, RotateCcw, Search, ShieldCheck, Trash2, Wifi, X} from 'lucide-react-native';
 import {SafeBottomSheet, SafeModalScreen, SafeScrollView} from '../components/ScreenContainer';
+import {DeleteDataSheet} from '../components/DeleteDataSheet';
 import {useApp} from '../context/AppContext';
 import {downloadManager} from '../native/DownloadManager';
 import {dataRequestUrl} from '../utils/sourceLink';
@@ -53,6 +54,7 @@ export function SettingsScreen() {
   ]);
   const [choice, setChoice] = useState<Choice>(null);
   const [privacyVisible, setPrivacyVisible] = useState(false);
+  const [deletionVisible, setDeletionVisible] = useState(false);
   const [clearing, setClearing] = useState(false);
 
   const chooseFolder = async () => {
@@ -93,17 +95,18 @@ export function SettingsScreen() {
     }},
   ]);
 
-  const deleteServerAnalytics = () => Alert.alert('Delete server analytics?', 'This requests deletion of analytics linked to this installation, then gives this installation a new installation reference.', [
-    {text: 'Cancel', style: 'cancel'},
-    {text: 'Delete', style: 'destructive', onPress: async () => {
+  const deleteServerAnalytics = async (stopCollection: boolean) => {
+    if (stopCollection) {
       try {
-        const deleted = await downloadManager.deleteServerAnalytics();
-        Alert.alert(deleted ? 'Analytics deleted' : 'Request unavailable', deleted ? 'Server analytics for the previous installation reference were deleted.' : 'Please update the server or try again later.');
+        await updateSettings({analyticsEnabled: false, usageInsightsEnabled: false, behavioralConsent: 'denied', consentUpdatedAt: Date.now()}, {requirePersistence: true});
       } catch {
-        Alert.alert('Could not delete analytics', 'Please check your connection and try again.');
+        throw new Error('Your privacy choices could not be saved. Deletion has not been sent. Please retry.');
       }
-    }},
-  ]);
+    }
+    let deleted = false;
+    try { deleted = await downloadManager.deleteServerAnalytics(); } catch { /* Show a retry without claiming completion. */ }
+    if (!deleted) throw new Error(`Deletion could not be confirmed. Check your internet connection and retry.${stopCollection ? ' Analytics sharing is off while you retry.' : ''} If the problem continues, contact privacy support.`);
+  };
 
   return (
     <View style={styles.screen}>
@@ -134,11 +137,11 @@ export function SettingsScreen() {
         <SettingsSection title="Data, privacy & advertising">
           <SettingRow icon={<Info color={colors.blue700} size={20} />} title="Ad disclosure" value="Free with ads" onPress={() => Alert.alert('Advertising disclosure', 'The app is free and supported by Google AdMob. Ads never unlock downloads, quality, speed, playback, or tools. Ad requests can process advertising identifiers, approximate location, app interactions, and diagnostics depending on your consent and device settings.')} />
           <SettingRow icon={<Database color={colors.blue700} size={20} />} title="Data & Privacy" value="Purposes & retention" onPress={() => setPrivacyVisible(true)} />
+          <ToggleRow icon={<Database color={colors.blue700} size={20} />} title="Analytics sharing" description="Allow Old Alex Hub analytics. Turning this off stops all new analytics uploads; it does not delete existing data." value={settings.analyticsEnabled} onChange={value => updateSettings({analyticsEnabled: value})} />
           <SettingRow icon={<Search color={colors.blue700} size={20} />} title="Insights consent" value={settings.behavioralConsent === 'granted' ? 'Allowed' : 'Not allowed'} onPress={chooseInsights} />
           <SettingRow icon={<Database color={colors.blue700} size={20} />} title="Request my data" value="info@oldalexhub.com" onPress={() => requestData('access')} />
           <SettingRow icon={<ShieldCheck color={colors.blue700} size={20} />} title="Privacy choices" onPress={() => AdsConsent.showPrivacyOptionsForm().then(() => AdsConsent.getConsentInfo()).then(info => publishAdsConsent(info.canRequestAds)).catch(() => Alert.alert('Privacy choices unavailable', 'A privacy options form is not required or is temporarily unavailable.'))} />
-          <SettingRow icon={<Database color={colors.blue700} size={20} />} title="Request data deletion" value="info@oldalexhub.com" onPress={() => requestData('delete')} />
-          <SettingRow icon={<Trash2 color={colors.danger} size={20} />} title="Delete server analytics" onPress={deleteServerAnalytics} />
+          <SettingRow icon={<Trash2 color={colors.danger} size={20} />} title="Delete my data" value="Delete in app" onPress={() => setDeletionVisible(true)} />
           <SettingRow icon={<LockKeyhole color={colors.blue700} size={20} />} title="Privacy policy" onPress={() => setPrivacyVisible(true)} last />
         </SettingsSection>
 
@@ -150,6 +153,7 @@ export function SettingsScreen() {
       </SafeScrollView>
       <ChoiceModal choice={choice} current={choice ? settings[choice.key] : undefined} onClose={() => setChoice(null)} onSelect={async value => {if (choice) await updateSettings({[choice.key]: value} as Partial<AppSettings>); setChoice(null);}} />
       <PrivacyModal visible={privacyVisible} onClose={() => setPrivacyVisible(false)} />
+      {deletionVisible ? <DeleteDataSheet onDelete={deleteServerAnalytics} onClose={() => setDeletionVisible(false)} onContactSupport={() => requestData('delete')} /> : null}
       {clearing ? <View style={styles.clearingOverlay}><ActivityIndicator color={colors.blue700} size="large" /><Text style={styles.clearingText}>Clearing local data…</Text></View> : null}
     </View>
   );
@@ -183,7 +187,8 @@ function PrivacyModal({visible, onClose}: {visible: boolean; onClose: () => void
           <Text style={styles.privacyHeading}>Local app data</Text>
           <Text style={styles.privacyText}>Download records, browser history, bookmarks, media metadata, and app preferences are stored locally. Private browsing does not add pages to local history. Downloaded media stays on the device or in a folder you select.</Text>
           <Text style={styles.privacyHeading}>Old Alex Hub analytics</Text>
-          <Text style={styles.privacyText}>Operational measurements cover sessions, feature use, detection and download outcomes, failures and advertising performance. The installation reference is pseudonymous; the server stores its keyed hash. With your affirmative Insights consent, broader collection includes submitted search terms, visited domains, playback measurements and sanitized completed-download links. Link paths may remain; user information, all queries and fragments are removed. Private-session details, media bytes, page content, cookies, credentials, titles and filenames are excluded. Withdraw Insights consent at any time to clear queued events and stop new behavioral collection. Existing operational-data refusals are preserved. Raw events are kept for at most 730 days. Delete server analytics removes current-installation data, clears pending uploads and rotates the reference without changing consent. Access/deletion drafts go to info@oldalexhub.com with a seven-day verified code; only you send them. Historic installation references require separate support verification.</Text>
+          <Text style={styles.privacyText}>Operational measurements cover sessions, feature use, detection and download outcomes, failures and advertising performance. The installation reference is pseudonymous; the server stores its keyed hash. With your affirmative Insights consent, broader collection includes submitted search terms, visited domains, playback measurements and sanitized completed-download links. Link paths may remain; user information, all queries and fragments are removed. Private-session details, media bytes, page content, cookies, credentials, titles and filenames are excluded. Turn off Analytics sharing to stop all new analytics uploads, or withdraw Insights consent to stop behavioral collection. Raw events are kept for at most 730 days.</Text>
+          <Text style={styles.privacyText}>Delete my data removes current-installation server analytics directly, clears pending uploads and rotates the reference after confirmation. Its Stop future analytics collection option defaults to on and withdraws Insights consent as well as turning analytics sharing off. Turning that option off preserves your collection choices. Local files, advertising-provider data and support emails use separate controls. Request my data and Contact privacy support prepare drafts to info@oldalexhub.com with a seven-day verified code; only you send them. Historic installation references require separate support verification.</Text>
           <Text style={styles.privacyHeading}>Advertising</Text>
           <Text style={styles.privacyText}>Google AdMob supports the free app. Google advertising services may process advertising identifiers, approximate location, app interactions, diagnostics, and related advertising data depending on consent and device settings.</Text>
           <Text style={styles.privacyHeading}>No account</Text>

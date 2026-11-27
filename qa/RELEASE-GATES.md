@@ -36,6 +36,8 @@ API 36.1 emulator evidence alone does not satisfy this matrix. No reported faili
 
 ## Backend and policy deployment
 
+Self-service deletion: open Settings > Delete my data, review scope, and cancel without any request. Confirm with Stop future analytics collection on, then verify analytics sharing/Insights are off after restart and the server acknowledged deletion. Repeat with the option off and verify existing choices are preserved. Exercise offline, 403, 5xx, malformed success responses, repeated taps and retries; do not show success or rotate the reference without `{ "deleted": true }`. Verify another installation's events remain, retired-reference uploads are discarded, local files/history remain, and Contact privacy support opens only when deliberately selected.
+
 Deploy additive backend migrations first; retain V1 compatibility. Verify possession-code support, authenticated fulfillment, in-app deletion/tombstones, hourly retention, backup expiration and currency-specific dashboard reporting. Publish the matching privacy policy and review Play Data Safety at the same release boundary. Files in `store_assets` are drafts, not Play Console submissions. See the server privacy operations runbook.
 
 ## Advertising baseline and rollout
