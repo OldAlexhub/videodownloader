@@ -89,7 +89,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        versionCode 11
+        versionCode 12
         versionName "2.0.0"
         manifestPlaceholders = [
             adMobAppId: "ca-app-pub-7831002909037560~8100766073",
